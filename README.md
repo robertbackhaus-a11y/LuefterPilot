@@ -9,6 +9,8 @@ angesprochen.
 > **Hinweis:** LüfterPilot schreibt direkt in die Lüfterregister des Mainboards.
 > Die Nutzung erfolgt auf eigene Gefahr. Beobachte die ersten Läufe mit offenem Fenster.
 
+![Übersicht mit Messwerten und Kurven](docs/screenshots/uebersicht.png)
+
 ## Funktionen
 
 - **Übersicht**: Kacheln für Durchfluss, Wassertemperatur, Wasserqualität
@@ -40,6 +42,16 @@ angesprochen.
   alle gesteuerten Lüfter sofort auf 100 % und die Kopfzeile wird rot.
 - Infobereich (Tray), Autostart über die Aufgabenplanung, Konfiguration als JSON
   unter `%AppData%\LuefterPilot\config.json` (wird automatisch gespeichert).
+
+## Screenshots
+
+| Lüfter | Kurveneditor |
+| --- | --- |
+| ![Lüfter](docs/screenshots/luefter.png) | ![Kurven](docs/screenshots/kurven.png) |
+
+| Sensoren | Einstellungen und Not-Aus |
+| --- | --- |
+| ![Sensoren](docs/screenshots/sensoren.png) | ![Einstellungen](docs/screenshots/einstellungen.png) |
 
 ## Voraussetzungen
 
