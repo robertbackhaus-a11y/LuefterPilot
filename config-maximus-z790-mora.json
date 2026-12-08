@@ -1,0 +1,314 @@
+{
+  "UpdateIntervalMs": 1000,
+  "MinimizeToTray": true,
+  "StartMinimized": false,
+  "SensorHoldSeconds": 10,
+  "Curves": [
+    {
+      "Id": "wasser-mora",
+      "Name": "Wasser (MO-RA)",
+      "Kind": "Graph",
+      "SensorId": "/usbhid/0C70/F012/24375-33921/temperature/0",
+      "ExtraSensorIds": [],
+      "AutoSensorType": null,
+      "SensorId2": null,
+      "Points": [
+        {
+          "Temperature": 28,
+          "Percent": 25
+        },
+        {
+          "Temperature": 32,
+          "Percent": 40
+        },
+        {
+          "Temperature": 35,
+          "Percent": 60
+        },
+        {
+          "Temperature": 38,
+          "Percent": 100
+        }
+      ],
+      "FixedPercent": 50,
+      "MinTemp": 30,
+      "MaxTemp": 80,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "MixMode": "Max",
+      "SourceCurveIds": [],
+      "Hysteresis": 0.5,
+      "EditorMinTemp": 20,
+      "EditorMaxTemp": 45
+    },
+    {
+      "Id": "cpu",
+      "Name": "CPU",
+      "Kind": "Graph",
+      "SensorId": "/intelcpu/0/temperature/26",
+      "ExtraSensorIds": [],
+      "AutoSensorType": null,
+      "SensorId2": null,
+      "Points": [
+        {
+          "Temperature": 40,
+          "Percent": 30
+        },
+        {
+          "Temperature": 60,
+          "Percent": 45
+        },
+        {
+          "Temperature": 75,
+          "Percent": 70
+        },
+        {
+          "Temperature": 85,
+          "Percent": 100
+        }
+      ],
+      "FixedPercent": 50,
+      "MinTemp": 30,
+      "MaxTemp": 80,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "MixMode": "Max",
+      "SourceCurveIds": [],
+      "Hysteresis": 3,
+      "EditorMinTemp": 20,
+      "EditorMaxTemp": 100
+    },
+    {
+      "Id": "ram",
+      "Name": "RAM",
+      "Kind": "Graph",
+      "SensorId": null,
+      "ExtraSensorIds": [],
+      "AutoSensorType": "Memory",
+      "SensorId2": null,
+      "Points": [
+        {
+          "Temperature": 40,
+          "Percent": 20
+        },
+        {
+          "Temperature": 50,
+          "Percent": 40
+        },
+        {
+          "Temperature": 60,
+          "Percent": 70
+        },
+        {
+          "Temperature": 70,
+          "Percent": 100
+        }
+      ],
+      "FixedPercent": 50,
+      "MinTemp": 30,
+      "MaxTemp": 80,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "MixMode": "Max",
+      "SourceCurveIds": [],
+      "Hysteresis": 2,
+      "EditorMinTemp": 20,
+      "EditorMaxTemp": 90
+    },
+    {
+      "Id": "m2",
+      "Name": "M.2 / SSD",
+      "Kind": "Graph",
+      "SensorId": null,
+      "ExtraSensorIds": [],
+      "AutoSensorType": "Storage",
+      "SensorId2": null,
+      "Points": [
+        {
+          "Temperature": 45,
+          "Percent": 20
+        },
+        {
+          "Temperature": 55,
+          "Percent": 40
+        },
+        {
+          "Temperature": 65,
+          "Percent": 70
+        },
+        {
+          "Temperature": 75,
+          "Percent": 100
+        }
+      ],
+      "FixedPercent": 50,
+      "MinTemp": 30,
+      "MaxTemp": 80,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "MixMode": "Max",
+      "SourceCurveIds": [],
+      "Hysteresis": 2,
+      "EditorMinTemp": 20,
+      "EditorMaxTemp": 90
+    },
+    {
+      "Id": "gehaeuse",
+      "Name": "Geh\u00E4use (Max aus Wasser/CPU/RAM/M.2)",
+      "Kind": "Mix",
+      "SensorId": null,
+      "ExtraSensorIds": [],
+      "AutoSensorType": null,
+      "SensorId2": null,
+      "Points": [
+        {
+          "Temperature": 30,
+          "Percent": 30
+        },
+        {
+          "Temperature": 50,
+          "Percent": 40
+        },
+        {
+          "Temperature": 70,
+          "Percent": 70
+        },
+        {
+          "Temperature": 85,
+          "Percent": 100
+        }
+      ],
+      "FixedPercent": 50,
+      "MinTemp": 30,
+      "MaxTemp": 80,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "MixMode": "Max",
+      "SourceCurveIds": [
+        "wasser-mora",
+        "cpu",
+        "ram",
+        "m2"
+      ],
+      "Hysteresis": 2,
+      "EditorMinTemp": 20,
+      "EditorMaxTemp": 100
+    }
+  ],
+  "Fans": [
+    {
+      "ControlId": "/lpc/nct6798d/0/control/0",
+      "Name": "Top (Fan #1)",
+      "Enabled": true,
+      "Mode": "Curve",
+      "CurveId": "gehaeuse",
+      "ManualPercent": 50,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 40,
+      "StepUpPerSecond": 8,
+      "StepDownPerSecond": 3
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/1",
+      "Name": "Fan #2",
+      "Enabled": false,
+      "Mode": "Curve",
+      "CurveId": null,
+      "ManualPercent": 50,
+      "MinPercent": 20,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 35,
+      "StepUpPerSecond": 10,
+      "StepDownPerSecond": 3
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/2",
+      "Name": "MO-RA (Fan #3, ohne Drehzahl)",
+      "Enabled": true,
+      "Mode": "Curve",
+      "CurveId": "wasser-mora",
+      "ManualPercent": 50,
+      "MinPercent": 25,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 35,
+      "StepUpPerSecond": 10,
+      "StepDownPerSecond": 3
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/3",
+      "Name": "Front (Fan #4)",
+      "Enabled": true,
+      "Mode": "Curve",
+      "CurveId": "gehaeuse",
+      "ManualPercent": 50,
+      "MinPercent": 30,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 40,
+      "StepUpPerSecond": 8,
+      "StepDownPerSecond": 3
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/4",
+      "Name": "Fan #5",
+      "Enabled": false,
+      "Mode": "Curve",
+      "CurveId": null,
+      "ManualPercent": 50,
+      "MinPercent": 20,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 35,
+      "StepUpPerSecond": 10,
+      "StepDownPerSecond": 3
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/5",
+      "Name": "Pumpe (Fan #6)",
+      "Enabled": true,
+      "Mode": "Manual",
+      "CurveId": null,
+      "ManualPercent": 70,
+      "MinPercent": 60,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 70,
+      "StepUpPerSecond": 0,
+      "StepDownPerSecond": 2
+    },
+    {
+      "ControlId": "/lpc/nct6798d/0/control/6",
+      "Name": "Fan #7",
+      "Enabled": false,
+      "Mode": "Curve",
+      "CurveId": null,
+      "ManualPercent": 50,
+      "MinPercent": 20,
+      "MaxPercent": 100,
+      "AllowStop": false,
+      "StartPercent": 35,
+      "StepUpPerSecond": 10,
+      "StepDownPerSecond": 3
+    }
+  ],
+  "Alarms": [
+    {
+      "SensorId": "/usbhid/0C70/F012/24375-33921/temperature/0",
+      "Above": true,
+      "Threshold": 42,
+      "TriggerWhenMissing": true,
+      "DelaySeconds": 5
+    },
+    {
+      "SensorId": "/usbhid/0C70/F012/24375-33921/flow/0",
+      "Above": false,
+      "Threshold": 20,
+      "TriggerWhenMissing": true,
+      "DelaySeconds": 5
+    }
+  ]
+}
