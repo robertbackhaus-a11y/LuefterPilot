@@ -104,3 +104,11 @@ src/LuefterPilot          WPF-Oberfläche, Tray, Autostart, App-Symbol (net8.0-w
 tests/LuefterPilot.Tests  xUnit-Tests für Kurven, Regelung und Übersicht
 docs/                     Dokumentation
 ```
+
+## Lizenz
+
+Copyright 2026 Robert Backhaus
+
+Lizenziert unter der [Apache License 2.0](LICENSE). Wer LüfterPilot oder Teile davon
+weitergibt oder in eigene Software übernimmt, muss die Datei [`NOTICE`](NOTICE) mit
+der Namensnennung beilegen (Abschnitt 4 der Lizenz).
