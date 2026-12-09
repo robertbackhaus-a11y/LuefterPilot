@@ -46,6 +46,9 @@ internal sealed class TrayIcon : IDisposable
 
     public void SetText(string text) => _icon.Text = text.Length > 63 ? text[..63] : text;
 
+    public void ShowInfo(string text) =>
+        _icon.ShowBalloonTip(5000, "LüfterPilot", text, ToolTipIcon.Info);
+
     public void ShowWarning(string text) =>
         _icon.ShowBalloonTip(5000, "LüfterPilot", text, ToolTipIcon.Warning);
 

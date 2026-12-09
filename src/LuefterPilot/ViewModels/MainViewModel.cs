@@ -180,6 +180,23 @@ public sealed class MainViewModel : ObservableObject
             try { AutoStart.Set(value); ErrorText = ""; }
             catch (Exception ex) { ErrorText = "Autostart: " + ex.Message; }
             OnPropertyChanged();
+            OnPropertyChanged(nameof(AutoStartInfo));
+        }
+    }
+
+    /// <summary>Welche EXE der Autostart startet, mit Hinweis, wenn es nicht diese ist.</summary>
+    public string AutoStartInfo
+    {
+        get
+        {
+            string? path;
+            try { path = AutoStart.RegisteredPath(); }
+            catch { return ""; }
+            if (path is null) return "";
+            var current = Environment.ProcessPath;
+            return current is not null && !string.Equals(path, current, StringComparison.OrdinalIgnoreCase)
+                ? $"Autostart startet {path}, nicht diese EXE ({current}). Haken aus- und wieder einschalten, um auf diese EXE umzustellen."
+                : $"Autostart startet {path}";
         }
     }
 

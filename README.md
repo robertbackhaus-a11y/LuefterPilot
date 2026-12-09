@@ -40,7 +40,8 @@ angesprochen.
   bei „Pause“ und bei Programmfehlern gehen alle Ausgänge zurück an das BIOS.
 - **Not-Aus**: Grenzwerte wie Wasser ≥ 42 °C oder Durchfluss ≤ 20 L/h. Dann laufen
   alle gesteuerten Lüfter sofort auf 100 % und die Kopfzeile wird rot.
-- Infobereich (Tray), Autostart über die Aufgabenplanung, Konfiguration als JSON
+- Infobereich (Tray), Autostart über eine Aufgabe in der Aufgabenplanung (ohne
+  UAC-Abfrage), Installation per `install.cmd`, Konfiguration als JSON
   unter `%AppData%\LuefterPilot\config.json` (wird automatisch gespeichert).
 
 ## Screenshots
@@ -73,6 +74,16 @@ führt die Tests aus und legt eine einzelne `publish\LuefterPilot.exe` an. Alter
 `LuefterPilot.sln` in Visual Studio öffnen und das Projekt `LuefterPilot` starten.
 Die EXE fragt nach Administratorrechten, die für den Hardwarezugriff nötig sind.
 
+## Installieren
+
+```
+install.cmd
+```
+
+kopiert die EXE nach `%ProgramFiles%\LuefterPilot` (bzw. an den bisherigen Ort), legt
+einen Startmenü-Eintrag an und richtet den Autostart ein. `uninstall.cmd` entfernt
+alles wieder, die Konfiguration bleibt. Details: [Installation und Autostart](docs/INSTALLATION.md).
+
 Nur die Tests:
 
 ```
@@ -91,6 +102,7 @@ dotnet test tests\LuefterPilot.Tests
 
 ## Dokumentation
 
+- [Installation, Autostart und Deinstallation](docs/INSTALLATION.md)
 - [Konfigurationsdatei](docs/KONFIGURATION.md): alle Felder der `config.json`
 - [Beispiel: ROG MAXIMUS Z790 HERO BTF mit MO-RA](docs/BEISPIEL-Z790-MORA.md)
   inklusive fertiger Konfiguration [`config-maximus-z790-mora.json`](config-maximus-z790-mora.json)
@@ -115,6 +127,7 @@ src/LuefterPilot.Core     Kurven, Regelschleife, Konfiguration, Messwertverlauf,
 src/LuefterPilot          WPF-Oberfläche, Tray, Autostart, App-Symbol (net8.0-windows)
 tests/LuefterPilot.Tests  xUnit-Tests für Kurven, Regelung und Übersicht
 docs/                     Dokumentation
+install.cmd, uninstall.cmd  Installation/Deinstallation (scripts/ enthält Hilfsfunktionen)
 ```
 
 ## Lizenz
