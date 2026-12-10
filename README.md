@@ -40,6 +40,9 @@ angesprochen.
   bei „Pause“ und bei Programmfehlern gehen alle Ausgänge zurück an das BIOS.
 - **Not-Aus**: Grenzwerte wie Wasser ≥ 42 °C oder Durchfluss ≤ 20 L/h. Dann laufen
   alle gesteuerten Lüfter sofort auf 100 % und die Kopfzeile wird rot.
+- **Notbremse**: fest eingebaut und nicht abschaltbar. CPU ≥ 98 °C, GPU-Kern ≥ 90 °C
+  oder Wasser ≥ 50 °C für 5 s → alle gesteuerten Lüfter auf 100 %, unabhängig von
+  Kurven, manuellen Werten und Konfigurationsdatei.
 - Infobereich (Tray), Autostart über eine Aufgabe in der Aufgabenplanung (ohne
   UAC-Abfrage), Installation per `install.cmd`, Konfiguration als JSON
   unter `%AppData%\LuefterPilot\config.json` (wird automatisch gespeichert).

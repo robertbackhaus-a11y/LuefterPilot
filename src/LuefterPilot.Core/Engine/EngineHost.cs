@@ -16,12 +16,15 @@ public sealed class EngineStatus : ISensorValues
 {
     public static readonly EngineStatus Empty = new(
         DateTime.MinValue, new Dictionary<string, float?>(), new Dictionary<string, FanSnapshot>(),
-        new Dictionary<string, double?>(), false, null, false, null, false);
+        new Dictionary<string, double?>(), false, null, false, null, false, false, null);
 
     public EngineStatus(DateTime timeUtc, IReadOnlyDictionary<string, float?> values,
         IReadOnlyDictionary<string, FanSnapshot> fans, IReadOnlyDictionary<string, double?> curveOutputs,
-        bool alarmActive, string? alarmText, bool paused, string? error, bool pausedByErrors)
+        bool alarmActive, string? alarmText, bool paused, string? error, bool pausedByErrors,
+        bool emergencyActive, string? emergencyText)
     {
+        EmergencyActive = emergencyActive;
+        EmergencyText = emergencyText;
         TimeUtc = timeUtc;
         Values = values;
         Fans = fans;
@@ -39,6 +42,9 @@ public sealed class EngineStatus : ISensorValues
     public IReadOnlyDictionary<string, FanSnapshot> Fans { get; }
     public IReadOnlyDictionary<string, double?> CurveOutputs { get; }
     public bool AlarmActive { get; }
+    /// <summary>Feste Notbremse (SafetyLimits) aktiv.</summary>
+    public bool EmergencyActive { get; }
+    public string? EmergencyText { get; }
     public string? AlarmText { get; }
     public bool Paused { get; }
     /// <summary>Fehlermeldung des Durchlaufs, null = fehlerfrei.</summary>
@@ -173,7 +179,8 @@ public sealed class EngineHost : IDisposable
             fans[f.ControlId] = new FanSnapshot(f.Output, f.Target, f.Failsafe, f.Testing);
         return new EngineStatus(DateTime.UtcNow, values, fans,
             new Dictionary<string, double?>(_engine.CurveOutputs),
-            _engine.AlarmActive, _engine.AlarmText, _engine.Paused, error, pausedByErrors);
+            _engine.AlarmActive, _engine.AlarmText, _engine.Paused, error, pausedByErrors,
+            _engine.EmergencyActive, _engine.EmergencyText);
     }
 
     /// <summary>
