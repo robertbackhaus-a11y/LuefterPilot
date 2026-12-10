@@ -201,7 +201,7 @@ public sealed class CurveViewModel : ObservableObject
             MixSources.Add(new MixSourceItem(this, c.Id, c.Name, Config.SourceCurveIds.Contains(c.Id)));
     }
 
-    public void Refresh(IHardwareBackend hw)
+    public void Refresh(ISensorValues hw)
     {
         double? input = null;
         if (HasSensor && IsDifference)

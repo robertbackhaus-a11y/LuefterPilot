@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using LuefterPilot.Core.Engine;
 using LuefterPilot.Core.Hardware;
 using LuefterPilot.Core.Models;
 
@@ -73,7 +74,7 @@ public sealed class FanViewModel : ObservableObject
     public string StatusText { get => _statusText; private set => SetField(ref _statusText, value); }
     public Brush StatusBrush { get => _statusBrush; private set => SetField(ref _statusBrush, value); }
 
-    public void Refresh(IHardwareBackend hw, Core.Engine.FanEngine engine)
+    public void Refresh(EngineStatus hw)
     {
         var rpm = Info?.FanSensorId is { } fid ? hw.GetValue(fid) : null;
         RpmText = rpm is null ? "– U/min" : $"{rpm:0} U/min";
@@ -81,23 +82,23 @@ public sealed class FanViewModel : ObservableObject
         var output = hw.GetValue(Config.ControlId);
         OutputText = output is null ? "– %" : $"{output:0} %";
 
-        var state = engine.GetState(Config.ControlId);
+        var state = hw.GetFan(Config.ControlId);
         if (Info is null)
         {
             StatusText = "Hardware nicht vorhanden";
             StatusBrush = Brushes.Gray;
         }
-        else if (state.Testing)
+        else if (state is { Testing: true })
         {
             StatusText = "TEST: 100 % für ein paar Sekunden";
             StatusBrush = Brushes.DarkOrange;
         }
-        else if (state.Failsafe)
+        else if (state is { Failsafe: true })
         {
             StatusText = "FAILSAFE: Sensor fehlt, Lüfter auf 100 %";
             StatusBrush = Brushes.Red;
         }
-        else if (state.Output is { } o)
+        else if (state?.Output is { } o)
         {
             StatusText = state.Target is { } t && Math.Abs(t - o) > 0.5
                 ? $"LüfterPilot · Ziel {t:0} %"
@@ -106,7 +107,7 @@ public sealed class FanViewModel : ObservableObject
         }
         else
         {
-            StatusText = engine.Paused ? "Pausiert: BIOS steuert" : "BIOS steuert";
+            StatusText = hw.Paused ? "Pausiert: BIOS steuert" : "BIOS steuert";
             StatusBrush = Brushes.Gray;
         }
     }

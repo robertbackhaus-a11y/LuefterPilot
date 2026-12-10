@@ -94,6 +94,10 @@ public static class ConfigStore
     private static double Limit(double value, double min, double max, double fallback) =>
         double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
+    /// <summary>Tiefe Kopie, z. B. für die Regelschleife, die auf einem eigenen Thread läuft.</summary>
+    public static AppConfig Clone(AppConfig config) =>
+        JsonSerializer.Deserialize<AppConfig>(JsonSerializer.SerializeToUtf8Bytes(config, Options), Options)!;
+
     public static void Save(AppConfig config, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

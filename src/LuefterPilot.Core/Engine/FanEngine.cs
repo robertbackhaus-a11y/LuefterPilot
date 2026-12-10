@@ -25,7 +25,9 @@ public sealed class FanEngine
     private readonly IHardwareBackend _hw;
     private readonly Dictionary<string, FanState> _states = new();
     private readonly Dictionary<string, (float value, double time)> _lastGood = new();
-    private readonly Dictionary<AlarmRule, double> _alarmSince = new();
+    // Schlüssel ohne Objektreferenz: Die Regelschleife bekommt bei jeder Änderung eine neue
+    // Kopie der Konfiguration, eine laufende Not-Aus-Verzögerung soll dabei nicht neu beginnen.
+    private readonly Dictionary<(int index, string sensorId, bool above), double> _alarmSince = new();
     private double _now; // Sekunden seit Start, aus den Tick-Abständen aufsummiert
 
     public FanEngine(IHardwareBackend hw, AppConfig config)
@@ -41,12 +43,19 @@ public sealed class FanEngine
     public string? AlarmText { get; private set; }
 
     /// <summary>Pausiert: alle Lüfter gehören dem BIOS.</summary>
-    public bool Paused { get; private set; }
+    public bool Paused => _paused;
+    private volatile bool _paused;
 
     private readonly Dictionary<string, double?> _curveOutputs = new();
 
     /// <summary>Zuletzt berechneter Wert einer Kurve in Prozent (null = Sensor fehlt).</summary>
     public double? GetCurveOutput(string curveId) => _curveOutputs.TryGetValue(curveId, out var v) ? v : null;
+
+    /// <summary>Ergebnisse aller Kurven aus dem letzten Durchlauf.</summary>
+    public IReadOnlyDictionary<string, double?> CurveOutputs => _curveOutputs;
+
+    /// <summary>Zustand aller bisher angesprochenen Ausgänge.</summary>
+    public IEnumerable<FanState> States => _states.Values;
 
     public FanState GetState(string controlId)
     {
@@ -68,7 +77,7 @@ public sealed class FanEngine
 
     public void SetPaused(bool paused)
     {
-        Paused = paused;
+        _paused = paused;
         if (paused) ReleaseAll();
     }
 
@@ -154,9 +163,10 @@ public sealed class FanEngine
     private void CheckAlarms()
     {
         string? text = null;
-        var active = new HashSet<AlarmRule>();
-        foreach (var rule in Config.Alarms)
+        var active = new HashSet<(int, string, bool)>();
+        for (int i = 0; i < Config.Alarms.Count; i++)
         {
+            var rule = Config.Alarms[i];
             if (rule.SensorId is null) continue;
             var v = GetValue(rule.SensorId);
             bool hit = v is null
@@ -164,9 +174,10 @@ public sealed class FanEngine
                 : rule.Above ? v >= rule.Threshold : v <= rule.Threshold;
             if (!hit) continue;
 
-            active.Add(rule);
-            if (!_alarmSince.TryGetValue(rule, out var since))
-                _alarmSince[rule] = since = _now;
+            var key = (i, rule.SensorId, rule.Above);
+            active.Add(key);
+            if (!_alarmSince.TryGetValue(key, out var since))
+                _alarmSince[key] = since = _now;
             if (_now - since < Math.Min(rule.DelaySeconds, ConfigStore.MaxAlarmDelaySeconds) || text is not null) continue;
 
             var name = _hw.Sensors.FirstOrDefault(s => s.Id == rule.SensorId)?.Name ?? rule.SensorId;

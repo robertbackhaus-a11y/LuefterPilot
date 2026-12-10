@@ -23,7 +23,7 @@ public sealed class SensorViewModel : ObservableObject
 
     public string ValueText { get => _valueText; private set => SetField(ref _valueText, value); }
 
-    public void Refresh(IHardwareBackend hw)
+    public void Refresh(ISensorValues hw)
     {
         var v = hw.GetValue(Info.Id);
         ValueText = v is null ? "–" : Info.Kind switch
