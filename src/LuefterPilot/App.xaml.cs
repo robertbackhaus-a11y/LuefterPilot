@@ -32,6 +32,7 @@ public partial class App : Application
     private bool _released;
     private bool _exiting;
     private bool _stale;
+    private bool _emergencyShown;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -182,6 +183,10 @@ public partial class App : Application
         }
         else if (_vm.ErrorText.StartsWith("Fehler") || _vm.ErrorText.StartsWith("Regelschleife"))
             _vm.ErrorText = "";
+
+        if (status.EmergencyActive && !_emergencyShown)
+            _tray?.ShowWarning((status.EmergencyText ?? "Notbremse") + " → Lüfter auf 100 %");
+        _emergencyShown = status.EmergencyActive;
 
         _vm.Refresh(status);
         _tray?.SetText(_vm.TrayText());

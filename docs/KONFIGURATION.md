@@ -74,4 +74,20 @@ Greift eine Regel, laufen alle gesteuerten Lüfter auf 100 % und die Kopfzeile w
 | `TriggerWhenMissing` | true | Alarm auch, wenn der Sensor keinen Wert liefert |
 | `DelaySeconds` | 5 | So lange muss die Bedingung ununterbrochen erfüllt sein. Höchstens 300 |
 
+## Notbremse (fest eingebaut)
+
+Zusätzlich zu den Not-Aus-Regeln gibt es feste Grenzen, die nicht in der
+Konfigurationsdatei stehen und sich weder dort noch in der Oberfläche abschalten lassen:
+
+| Sensor | Grenze |
+| --- | --- |
+| CPU (Package, Core Max, Tctl) | 98 °C |
+| GPU-Kern („GPU Core“, nicht Hot Spot oder Speicher) | 90 °C |
+| Wasser (Sensorname enthält „Water“ oder „Coolant“) | 50 °C |
+
+Bleibt ein Wert 5 s lang über seiner Grenze, laufen alle gesteuerten Lüfter auf 100 %,
+auch im manuellen Modus und bei erlaubtem Lüfterstopp. Aufgehoben wird die Notbremse,
+wenn alle Werte mindestens 5 °C unter ihrer Grenze liegen. Unplausible Messwerte
+(unter −20 °C oder über 150 °C) zählen nicht. Bei „Pause“ steuert weiterhin das BIOS.
+
 Ein vollständiges Beispiel ist [`config-maximus-z790-mora.json`](../config-maximus-z790-mora.json).

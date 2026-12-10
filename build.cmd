@@ -11,9 +11,9 @@ if exist publish rmdir /s /q publish
 dotnet publish src\LuefterPilot\LuefterPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o publish || goto :fehler
 echo.
 echo Fertig: %~dp0publish\LuefterPilot.exe
-pause
+if not "%LUEFTERPILOT_NOPAUSE%"=="1" pause
 exit /b 0
 :fehler
 echo Build fehlgeschlagen.
-pause
+if not "%LUEFTERPILOT_NOPAUSE%"=="1" pause
 exit /b 1

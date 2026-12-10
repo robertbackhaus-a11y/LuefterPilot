@@ -42,6 +42,11 @@ public sealed class FanEngine
     public bool AlarmActive { get; private set; }
     public string? AlarmText { get; private set; }
 
+    /// <summary>Feste Notbremse (<see cref="SafetyLimits"/>) hat ausgelöst: alle gesteuerten Lüfter auf 100 %.</summary>
+    public bool EmergencyActive { get; private set; }
+    public string? EmergencyText { get; private set; }
+    private double? _emergencySince;
+
     /// <summary>Pausiert: alle Lüfter gehören dem BIOS.</summary>
     public bool Paused => _paused;
     private volatile bool _paused;
@@ -88,6 +93,7 @@ public sealed class FanEngine
         var curves = Config.Curves.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
         var seconds = Math.Clamp(elapsed.TotalSeconds, 0.05, 5);
         CheckAlarms();
+        CheckSafetyLimits();
 
         foreach (var fan in Config.Fans)
         {
@@ -119,7 +125,7 @@ public sealed class FanEngine
             state.Target = target;
 
             double output;
-            if (state.Failsafe || AlarmActive)
+            if (state.Failsafe || AlarmActive || EmergencyActive)
                 output = 100; // sofort, ohne Rampe
             else if (state.Output is null)
                 output = target; // Übernahme vom BIOS: Lüfter dreht bereits
@@ -190,6 +196,47 @@ public sealed class FanEngine
 
         AlarmActive = text is not null;
         AlarmText = text;
+    }
+
+    /// <summary>
+    /// Feste Notbremse: unabhängig von Konfiguration und Not-Aus-Regeln. Liest die Rohwerte
+    /// (ohne Überbrückung), unplausible Werte zählen nicht. Auslösen nach
+    /// <see cref="SafetyLimits.DelaySeconds"/>, Aufheben erst mit Abstand
+    /// <see cref="SafetyLimits.ReleaseMargin"/> unter allen Grenzen.
+    /// </summary>
+    private void CheckSafetyLimits()
+    {
+        string? over = null;
+        var nearLimit = false;
+        foreach (var s in _hw.Sensors)
+        {
+            if (SafetyLimits.LimitFor(s) is not { } limit) continue;
+            if (_hw.GetValue(s.Id) is not { } v || !SafetyLimits.IsPlausible(v)) continue;
+            if (v >= limit)
+                over ??= $"Notbremse: {s.Name} ({s.HardwareName}) = {v:0.0} °C (Grenze {limit:0} °C)";
+            if (v > limit - SafetyLimits.ReleaseMargin)
+                nearLimit = true;
+        }
+
+        if (over is not null)
+        {
+            _emergencySince ??= _now;
+            if (!EmergencyActive && _now - _emergencySince.Value >= SafetyLimits.DelaySeconds)
+            {
+                EmergencyActive = true;
+                EmergencyText = over;
+            }
+            if (EmergencyActive) EmergencyText = over;
+        }
+        else
+        {
+            _emergencySince = null;
+            if (EmergencyActive && !nearLimit)
+            {
+                EmergencyActive = false;
+                EmergencyText = null;
+            }
+        }
     }
 
     public static double ApplyLimits(FanConfig fan, double percent)

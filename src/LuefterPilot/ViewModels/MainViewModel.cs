@@ -147,6 +147,7 @@ public sealed class MainViewModel : ObservableObject
         get
         {
             if (!string.IsNullOrEmpty(ErrorText)) return ErrorText;
+            if (_status.EmergencyActive) return _status.EmergencyText + " → gesteuerte Lüfter auf 100 %";
             if (_status.AlarmActive) return _status.AlarmText + " → gesteuerte Lüfter auf 100 %";
             if (Paused) return "Pausiert: alle Lüfter gehören dem BIOS";
             var active = _config.Fans.Count(f => f.Enabled && (f.Mode == FanMode.Manual || f.CurveId is not null));
@@ -259,7 +260,8 @@ public sealed class MainViewModel : ObservableObject
         MarkChanged();
     }
 
-    public bool AlarmActive => _status.AlarmActive;
+    /// <summary>Not-Aus-Regel oder feste Notbremse aktiv (rote Kopfzeile).</summary>
+    public bool AlarmActive => _status.AlarmActive || _status.EmergencyActive;
 
     /// <summary>Anzeige aus dem Schnappschuss der Regelschleife aktualisieren (UI-Thread).</summary>
     public void Refresh(EngineStatus status)
