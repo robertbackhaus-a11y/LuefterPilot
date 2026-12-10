@@ -358,6 +358,7 @@
                                 <CheckBox Content="Schließen-Knopf minimiert in den Infobereich" IsChecked="{Binding MinimizeToTray}" Margin="0,10,0,0" />
                                 <CheckBox Content="Minimiert starten" IsChecked="{Binding StartMinimized}" Margin="0,6,0,0" />
                                 <CheckBox Content="Mit Windows starten (Aufgabenplanung, ohne UAC-Abfrage)" IsChecked="{Binding AutoStartEnabled}" Margin="0,6,0,0" />
+                                <TextBlock Style="{StaticResource Hint}" Text="{Binding AutoStartInfo}" Margin="22,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 

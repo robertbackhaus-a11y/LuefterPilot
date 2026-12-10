@@ -18,6 +18,7 @@ namespace LuefterPilot;
 public partial class App : Application
 {
     private Mutex? _mutex;
+    private EventWaitHandle? _exitSignal;
     private LhmBackend? _hw;
     private FanEngine? _engine;
     private AppConfig _config = new();
@@ -40,13 +41,27 @@ public partial class App : Application
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
 
-        _mutex = new Mutex(true, "LuefterPilot.SingleInstance", out var firstInstance);
+        // Befehle für install.ps1/uninstall.ps1: ohne Fenster und Hardwarezugriff, Ergebnis als Exitcode.
+        var command = CommandLine.Run(e.Args);
+        if (command is not null)
+        {
+            Shutdown(command.Value);
+            return;
+        }
+
+        _mutex = new Mutex(true, CommandLine.MutexName, out var firstInstance);
         if (!firstInstance)
         {
             MessageBox.Show("LüfterPilot läuft bereits (siehe Infobereich der Taskleiste).", "LüfterPilot");
             Shutdown();
             return;
         }
+
+        // „LuefterPilot.exe --beenden“ (z. B. vom Installer) beendet diese Instanz sauber,
+        // die Lüfter gehen dabei an das BIOS zurück.
+        _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, CommandLine.ExitEventName);
+        ThreadPool.RegisterWaitForSingleObject(_exitSignal,
+            (_, _) => Dispatcher.BeginInvoke(new Action(ExitApp)), null, Timeout.Infinite, executeOnlyOnce: true);
 
         // Egal wie das Programm endet: Lüfter immer an das BIOS zurückgeben.
         DispatcherUnhandledException += (_, a) =>
@@ -112,6 +127,14 @@ public partial class App : Application
         };
 
         _tray = new TrayIcon(ShowWindow, () => _vm.Paused = !_vm.Paused, ExitApp);
+
+        // Autostart-Aufgabe älterer Versionen still auf den aktuellen Stand bringen.
+        try
+        {
+            var repaired = AutoStart.Repair();
+            if (repaired is not null) _tray.ShowInfo(repaired);
+        }
+        catch (Exception ex) { _vm.ErrorText = "Autostart: " + ex.Message; }
 
         var minimized = _config.StartMinimized || e.Args.Contains("--minimized");
         if (!minimized) _window.Show();
@@ -190,6 +213,7 @@ public partial class App : Application
     {
         ReleaseHardware();
         _tray?.Dispose();
+        _exitSignal?.Dispose();
         _mutex?.Dispose();
         base.OnExit(e);
     }
