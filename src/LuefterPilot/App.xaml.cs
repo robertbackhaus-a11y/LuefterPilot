@@ -49,7 +49,9 @@ public partial class App : Application
             return;
         }
 
-        _mutex = new Mutex(true, CommandLine.MutexName, out var firstInstance);
+        bool firstInstance;
+        try { _mutex = new Mutex(true, CommandLine.MutexName, out firstInstance); }
+        catch (UnauthorizedAccessException) { firstInstance = false; } // ohne Adminrechte oder fremde Instanz
         if (!firstInstance)
         {
             MessageBox.Show("LüfterPilot läuft bereits (siehe Infobereich der Taskleiste).", "LüfterPilot");
@@ -58,10 +60,20 @@ public partial class App : Application
         }
 
         // „LuefterPilot.exe --beenden“ (z. B. vom Installer) beendet diese Instanz sauber,
-        // die Lüfter gehen dabei an das BIOS zurück.
-        _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, CommandLine.ExitEventName);
-        ThreadPool.RegisterWaitForSingleObject(_exitSignal,
-            (_, _) => Dispatcher.BeginInvoke(new Action(ExitApp)), null, Timeout.Infinite, executeOnlyOnce: true);
+        // die Lüfter gehen dabei an das BIOS zurück. Gibt es das Signal schon, hat es jemand
+        // anderes angelegt; dann wird es nicht verwendet (Beenden geht weiter über das Tray-Menü).
+        try
+        {
+            var signal = new EventWaitHandle(false, EventResetMode.AutoReset, CommandLine.ExitEventName, out var createdNew);
+            if (createdNew)
+            {
+                _exitSignal = signal;
+                ThreadPool.RegisterWaitForSingleObject(_exitSignal,
+                    (_, _) => Dispatcher.BeginInvoke(new Action(ExitApp)), null, Timeout.Infinite, executeOnlyOnce: true);
+            }
+            else signal.Dispose();
+        }
+        catch (UnauthorizedAccessException) { }
 
         // Egal wie das Programm endet: Lüfter immer an das BIOS zurückgeben.
         DispatcherUnhandledException += (_, a) =>

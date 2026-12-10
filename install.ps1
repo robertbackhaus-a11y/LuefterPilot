@@ -34,10 +34,17 @@ Write-Host "LüfterPilot wird nach $Ziel installiert."
 # 1. Laufende Instanz sauber beenden (Lüfter gehen an das BIOS zurück)
 Stop-LuefterPilot -Exe $quelle
 
-# 2. EXE kopieren
+# 2. Ordner absichern, dann EXE und native DLLs kopieren
 New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
-Copy-Item $quelle $exe -Force
-Write-Host "  EXE kopiert ($((Get-Item $exe).VersionInfo.ProductVersion))."
+if (-not (Test-InProgramFiles $Ziel)) {
+    Protect-Ordner $Ziel
+    Write-Host "  Rechte von $Ziel eingeschränkt: nur Administratoren dürfen dort schreiben."
+}
+$dateien = Get-ChildItem -LiteralPath (Split-Path $quelle -Parent) -File |
+    Where-Object { $_.Extension -in '.exe', '.dll' }
+foreach ($d in $dateien) { Copy-Item -LiteralPath $d.FullName -Destination (Join-Path $Ziel $d.Name) -Force }
+Set-Content -LiteralPath (Join-Path $Ziel $script:Dateiliste) -Value (@($dateien.Name) + $script:Dateiliste) -Encoding UTF8
+Write-Host "  $($dateien.Count) Dateien kopiert ($((Get-Item $exe).VersionInfo.ProductVersion))."
 
 # 3. Verknüpfung im Startmenü
 New-Verknuepfung -Ziel $exe

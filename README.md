@@ -70,7 +70,7 @@ angesprochen.
 build.cmd
 ```
 
-führt die Tests aus und legt eine einzelne `publish\LuefterPilot.exe` an. Alternativ
+führt die Tests aus und legt `publish\LuefterPilot.exe` mit einigen nativen WPF-DLLs daneben an. Alternativ
 `LuefterPilot.sln` in Visual Studio öffnen und das Projekt `LuefterPilot` starten.
 Die EXE fragt nach Administratorrechten, die für den Hardwarezugriff nötig sind.
 
@@ -80,7 +80,7 @@ Die EXE fragt nach Administratorrechten, die für den Hardwarezugriff nötig sin
 install.cmd
 ```
 
-kopiert die EXE nach `%ProgramFiles%\LuefterPilot` (bzw. an den bisherigen Ort), legt
+kopiert EXE und DLLs nach `%ProgramFiles%\LuefterPilot` (bzw. an den bisherigen Ort), legt
 einen Startmenü-Eintrag an und richtet den Autostart ein. `uninstall.cmd` entfernt
 alles wieder, die Konfiguration bleibt. Details: [Installation und Autostart](docs/INSTALLATION.md).
 

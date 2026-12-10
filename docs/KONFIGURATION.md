@@ -5,6 +5,10 @@ LüfterPilot speichert alle Einstellungen automatisch in
 eingestellt. Wer die Datei von Hand bearbeitet, beendet LüfterPilot vorher über das
 Tray-Menü (**Beenden**), sonst wird die Datei beim nächsten Speichern überschrieben.
 
+Beim Laden werden alle Zahlen auf gültige Bereiche begrenzt und fehlende Listen ergänzt.
+So kann auch eine von einem anderen Programm veränderte Datei Failsafe und Not-Aus
+nicht aushebeln (z. B. höchstens 60 s `SensorHoldSeconds`).
+
 Sensor- und Lüfter-IDs sind die Identifier von LibreHardwareMonitor, zum Beispiel
 `/intelcpu/0/temperature/26` oder `/lpc/nct6798d/0/control/2`. Sie stehen im Reiter
 **Sensoren**.
@@ -16,7 +20,7 @@ Sensor- und Lüfter-IDs sind die Identifier von LibreHardwareMonitor, zum Beispi
 | `UpdateIntervalMs` | 1000 | Takt der Regelschleife in Millisekunden |
 | `MinimizeToTray` | true | Schließen/Minimieren legt das Fenster in den Infobereich |
 | `StartMinimized` | false | Beim Start nur im Infobereich erscheinen |
-| `SensorHoldSeconds` | 10 | So lange wird der letzte gültige Messwert weiterverwendet, wenn ein Sensor kurz ausfällt (USB-Geräte tun das gelegentlich) |
+| `SensorHoldSeconds` | 10 | So lange wird der letzte gültige Messwert weiterverwendet, wenn ein Sensor kurz ausfällt (USB-Geräte tun das gelegentlich). Höchstens 60 |
 | `Curves` | | Liste der Kurven, siehe unten |
 | `Fans` | | Liste der Lüfterausgänge, siehe unten |
 | `Alarms` | | Not-Aus-Regeln, siehe unten |
@@ -68,6 +72,6 @@ Greift eine Regel, laufen alle gesteuerten Lüfter auf 100 % und die Kopfzeile w
 | `Above` | true | `true`: Alarm bei Wert ≥ `Threshold`, `false`: bei Wert ≤ `Threshold` |
 | `Threshold` | | Grenzwert in der Einheit des Sensors (°C, L/h, …) |
 | `TriggerWhenMissing` | true | Alarm auch, wenn der Sensor keinen Wert liefert |
-| `DelaySeconds` | 5 | So lange muss die Bedingung ununterbrochen erfüllt sein |
+| `DelaySeconds` | 5 | So lange muss die Bedingung ununterbrochen erfüllt sein. Höchstens 300 |
 
 Ein vollständiges Beispiel ist [`config-maximus-z790-mora.json`](../config-maximus-z790-mora.json).

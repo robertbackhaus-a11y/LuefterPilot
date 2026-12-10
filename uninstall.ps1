@@ -38,11 +38,18 @@ Write-Host "  Autostart entfernt."
 Remove-Verknuepfung
 Write-Host "  Startmenü-Eintrag entfernt."
 
-# 4. EXE löschen, den Ordner nur, wenn er danach leer ist
-if (Test-Path $exe) {
-    Remove-Item $exe -Force
-    Write-Host "  $exe gelöscht."
+# 4. EXE und mitinstallierte DLLs löschen, den Ordner nur, wenn er danach leer ist
+$liste = Join-Path $Ziel $script:Dateiliste
+$namen = @('LuefterPilot.exe')
+if (Test-Path -LiteralPath $liste) {
+    # nur reine Dateinamen, nie Pfade
+    $namen += Get-Content -LiteralPath $liste | Where-Object { $_ -and $_ -notmatch '[\\/:]' -and $_ -ne '..' }
 }
+foreach ($name in $namen | Select-Object -Unique) {
+    $datei = Join-Path $Ziel $name
+    if (Test-Path -LiteralPath $datei -PathType Leaf) { Remove-Item -LiteralPath $datei -Force }
+}
+Write-Host "  LüfterPilot-Dateien in $Ziel gelöscht."
 if ((Test-Path $Ziel) -and -not (Get-ChildItem $Ziel -Force | Select-Object -First 1)) {
     Remove-Item $Ziel -Force
     Write-Host "  Leeren Ordner $Ziel entfernt."
