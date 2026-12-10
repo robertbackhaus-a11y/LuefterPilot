@@ -13,7 +13,7 @@
     <ApplicationIcon>Assets\LuefterPilot.ico</ApplicationIcon>
     <!-- erlaubt das Kompilieren auch auf Nicht-Windows-Rechnern (CI) -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.6.1</Version>
+    <Version>0.7.0</Version>
     <Authors>Robert Backhaus</Authors>
     <Copyright>Copyright 2026 Robert Backhaus</Copyright>
   </PropertyGroup>

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Security.Principal;
@@ -20,18 +19,19 @@ public partial class App : Application
     private Mutex? _mutex;
     private EventWaitHandle? _exitSignal;
     private LhmBackend? _hw;
-    private FanEngine? _engine;
+    private EngineHost? _engine;
     private AppConfig _config = new();
     private MainViewModel? _vm;
     private MainWindow? _window;
     private TrayIcon? _tray;
-    private readonly DispatcherTimer _timer = new();
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly Stopwatch _clock = new();
+    /// <summary>Prüft, ob die Regelschleife noch Durchläufe liefert.</summary>
+    private readonly DispatcherTimer _watchdog = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly object _releaseLock = new();
+    private int _refreshPending;
     private bool _released;
     private bool _exiting;
-    private int _errorCount;
+    private bool _stale;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -114,12 +114,17 @@ public partial class App : Application
         ConfigStore.Merge(_config, _hw);
         SaveNow();
 
-        _engine = new FanEngine(_hw, _config);
-        _vm = new MainViewModel(_config, _hw, _engine, () => { _saveTimer.Stop(); _saveTimer.Start(); });
+        // Die Regelschleife läuft auf einem eigenen Thread mit einer Kopie der Konfiguration.
+        // Jede Änderung in der Oberfläche (MarkChanged) gibt ihr eine neue Kopie.
+        _engine = new EngineHost(_hw, _config);
+        _vm = new MainViewModel(_config, _hw, _engine, () =>
+        {
+            _engine.UpdateConfig(_config);
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        });
         _vm.PropertyChanged += (_, a) =>
         {
-            if (a.PropertyName == nameof(MainViewModel.UpdateIntervalMs))
-                _timer.Interval = TimeSpan.FromMilliseconds(_config.UpdateIntervalMs);
             if (a.PropertyName == nameof(MainViewModel.Paused))
                 _tray?.SetPaused(_vm.Paused);
         };
@@ -151,36 +156,52 @@ public partial class App : Application
         var minimized = _config.StartMinimized || e.Args.Contains("--minimized");
         if (!minimized) _window.Show();
 
-        _timer.Interval = TimeSpan.FromMilliseconds(_config.UpdateIntervalMs);
-        _timer.Tick += (_, _) => Tick();
-        _clock.Start();
-        Tick();
-        _timer.Start();
+        // Anzeige nach jedem Durchlauf; ist die Oberfläche beschäftigt, werden Zwischenstände
+        // übersprungen statt aufgestaut.
+        _engine.Ticked += _ =>
+        {
+            if (Interlocked.Exchange(ref _refreshPending, 1) == 0)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(OnEngineTicked));
+        };
+        _watchdog.Tick += (_, _) => CheckEngineAlive();
+        _engine.Start();
+        _watchdog.Start();
     }
 
-    private void Tick()
+    private void OnEngineTicked()
     {
-        if (_engine is null || _vm is null) return;
-        try
-        {
-            _engine.Tick(_clock.Elapsed);
-            _clock.Restart();
-            _errorCount = 0;
-            if (_vm.ErrorText.StartsWith("Fehler")) _vm.ErrorText = "";
-        }
-        catch (Exception ex)
-        {
-            // Bei wiederholten Fehlern lieber dem BIOS vertrauen als falsch regeln.
-            if (++_errorCount >= 3 && !_engine.Paused)
-            {
-                _vm.Paused = true;
-                _tray?.ShowWarning("Regelung pausiert, BIOS steuert wieder: " + ex.Message);
-            }
-            _vm.ErrorText = "Fehler: " + ex.Message;
-        }
+        Interlocked.Exchange(ref _refreshPending, 0);
+        if (_engine is null || _vm is null || _exiting) return;
+        var status = _engine.Status;
 
-        _vm.Refresh();
+        if (status.Error is { } error)
+        {
+            _vm.ErrorText = "Fehler: " + error;
+            if (status.PausedByErrors)
+                _tray?.ShowWarning("Regelung pausiert, BIOS steuert wieder: " + error);
+        }
+        else if (_vm.ErrorText.StartsWith("Fehler") || _vm.ErrorText.StartsWith("Regelschleife"))
+            _vm.ErrorText = "";
+
+        _vm.Refresh(status);
         _tray?.SetText(_vm.TrayText());
+    }
+
+    /// <summary>Meldet, wenn die Regelschleife hängt (z. B. in einem Hardwarezugriff).</summary>
+    private void CheckEngineAlive()
+    {
+        if (_engine is null || _vm is null || _exiting) return;
+        var last = _engine.Status.TimeUtc;
+        if (last == DateTime.MinValue) return;
+        var age = DateTime.UtcNow - last;
+        var limit = TimeSpan.FromMilliseconds(Math.Max(10000, 3 * _config.UpdateIntervalMs));
+        if (age > limit)
+        {
+            _vm.ErrorText = $"Regelschleife reagiert seit {age.TotalSeconds:0} s nicht, Lüfter behalten ihren letzten Wert.";
+            if (!_stale) _tray?.ShowWarning(_vm.ErrorText);
+            _stale = true;
+        }
+        else _stale = false;
     }
 
     private void ShowWindow()
@@ -200,7 +221,7 @@ public partial class App : Application
     private void ExitApp()
     {
         _exiting = true;
-        _timer.Stop();
+        _watchdog.Stop();
         SaveNow();
         ReleaseHardware();
         _tray?.Dispose();
@@ -216,8 +237,8 @@ public partial class App : Application
             if (_released) return;
             _released = true;
         }
-        try { if (_timer.Dispatcher.CheckAccess()) _timer.Stop(); } catch { }
-        try { _engine?.ReleaseAll(); } catch { }
+        try { if (_watchdog.Dispatcher.CheckAccess()) _watchdog.Stop(); } catch { }
+        try { _engine?.StopAndRelease(TimeSpan.FromSeconds(3)); } catch { }
         try { _hw?.Dispose(); } catch { }
     }
 

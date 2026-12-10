@@ -90,7 +90,7 @@ public sealed class OverviewItemViewModel : ObservableObject
 
     private string Format(double v) => v.ToString("F" + Decimals, CultureInfo.CurrentCulture);
 
-    public void Refresh(IHardwareBackend hw, DateTime now, int windowMinutes)
+    public void Refresh(ISensorValues hw, DateTime now, int windowMinutes)
     {
         if (SensorId is not { } id)
         {

@@ -15,13 +15,18 @@ public sealed record ControlInfo(string Id, string Name, string HardwareName, st
     public string Display => $"{Name}  ({HardwareName})";
 }
 
-public interface IHardwareBackend : IDisposable
+/// <summary>Lesezugriff auf Messwerte (Hardware selbst oder ein Schnappschuss der Regelschleife).</summary>
+public interface ISensorValues
+{
+    float? GetValue(string sensorId);
+}
+
+public interface IHardwareBackend : ISensorValues, IDisposable
 {
     IReadOnlyList<SensorInfo> Sensors { get; }
     IReadOnlyList<ControlInfo> Controls { get; }
     void Open();
     void Update();
-    float? GetValue(string sensorId);
     /// <summary>Setzt den Ausgang auf Software-Steuerung mit dem angegebenen Prozentwert.</summary>
     void SetControl(string controlId, float percent);
     /// <summary>Gibt den Ausgang an das BIOS / die Firmware zurück.</summary>

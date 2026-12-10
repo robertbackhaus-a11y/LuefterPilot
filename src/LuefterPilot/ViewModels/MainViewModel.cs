@@ -17,14 +17,15 @@ public sealed class MainViewModel : ObservableObject
 {
     private readonly AppConfig _config;
     private readonly IHardwareBackend _hw;
-    private readonly FanEngine _engine;
+    private readonly EngineHost _engine;
+    private EngineStatus _status = EngineStatus.Empty;
     private readonly Action _scheduleSave;
     private CurveViewModel? _selectedCurve;
     private string _errorText = "";
     private int _selectedTabIndex;
     private readonly SensorHistory _history = new();
 
-    public MainViewModel(AppConfig config, IHardwareBackend hw, FanEngine engine, Action scheduleSave)
+    public MainViewModel(AppConfig config, IHardwareBackend hw, EngineHost engine, Action scheduleSave)
     {
         _config = config;
         _hw = hw;
@@ -129,7 +130,7 @@ public sealed class MainViewModel : ObservableObject
         get => _engine.Paused;
         set
         {
-            _engine.SetPaused(value);
+            _engine.Invoke(e => e.SetPaused(value));
             OnPropertyChanged();
             OnPropertyChanged(nameof(StatusText));
         }
@@ -146,7 +147,7 @@ public sealed class MainViewModel : ObservableObject
         get
         {
             if (!string.IsNullOrEmpty(ErrorText)) return ErrorText;
-            if (_engine.AlarmActive) return _engine.AlarmText + " → gesteuerte Lüfter auf 100 %";
+            if (_status.AlarmActive) return _status.AlarmText + " → gesteuerte Lüfter auf 100 %";
             if (Paused) return "Pausiert: alle Lüfter gehören dem BIOS";
             var active = _config.Fans.Count(f => f.Enabled && (f.Mode == FanMode.Manual || f.CurveId is not null));
             return $"{active} von {_config.Fans.Count} Lüfterausgängen gesteuert";
@@ -239,9 +240,17 @@ public sealed class MainViewModel : ObservableObject
         MarkChanged();
     }
 
-    internal void ResolveAutoSensors() => ConfigStore.ResolveAutoSensors(_config, _hw);
+    internal void ResolveAutoSensors()
+    {
+        ConfigStore.ResolveAutoSensors(_config, _hw);
+        MarkChanged(); // aufgelöste Sensoren auch an die Regelschleife geben
+    }
 
-    internal void TestFan(FanViewModel fan) => _engine.StartTest(fan.Config.ControlId);
+    internal void TestFan(FanViewModel fan)
+    {
+        var id = fan.Config.ControlId;
+        _engine.Invoke(e => e.StartTest(id));
+    }
 
     internal void RemoveAlarm(AlarmViewModel alarm)
     {
@@ -250,23 +259,32 @@ public sealed class MainViewModel : ObservableObject
         MarkChanged();
     }
 
-    public bool AlarmActive => _engine.AlarmActive;
+    public bool AlarmActive => _status.AlarmActive;
 
-    public void Refresh()
+    /// <summary>Anzeige aus dem Schnappschuss der Regelschleife aktualisieren (UI-Thread).</summary>
+    public void Refresh(EngineStatus status)
     {
+        _status = status;
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(AlarmActive));
-        foreach (var f in Fans) f.Refresh(_hw, _engine);
+        if (status.Paused != _lastPaused)
+        {
+            _lastPaused = status.Paused;
+            OnPropertyChanged(nameof(Paused)); // z. B. Pause nach wiederholten Fehlern
+        }
+        foreach (var f in Fans) f.Refresh(status);
         foreach (var c in Curves)
         {
-            c.Refresh(_hw);
-            c.RefreshOverview(_engine.GetCurveOutput(c.Id), Fans);
+            c.Refresh(status);
+            c.RefreshOverview(status.GetCurveOutput(c.Id), Fans);
         }
-        foreach (var s in Sensors) s.Refresh(_hw);
+        foreach (var s in Sensors) s.Refresh(status);
         // Verlauf immer aufzeichnen, auch wenn das Fenster im Infobereich liegt.
         var now = DateTime.Now;
-        foreach (var o in OverviewItems) o.Refresh(_hw, now, HistoryMinutes);
+        foreach (var o in OverviewItems) o.Refresh(status, now, HistoryMinutes);
     }
+
+    private bool _lastPaused;
 
     /// <summary>Kurztext für den Tray-Tooltip.</summary>
     public string TrayText()
