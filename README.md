@@ -87,6 +87,15 @@ kopiert EXE und DLLs nach `%ProgramFiles%\LuefterPilot` (bzw. an den bisherigen 
 einen Startmenü-Eintrag an und richtet den Autostart ein. `uninstall.cmd` entfernt
 alles wieder, die Konfiguration bleibt. Details: [Installation und Autostart](docs/INSTALLATION.md).
 
+Ein fertiges Paket zum Weitergeben (EXE, DLLs, Installationsskripte, Doku) baut
+
+```
+release.cmd
+```
+
+nach `release\LuefterPilot-<Version>.zip`. Entpacken und `install.cmd` ausführen, ein .NET
+SDK braucht man dafür nicht.
+
 Nur die Tests:
 
 ```
@@ -110,6 +119,8 @@ dotnet test tests\LuefterPilot.Tests
 - [Beispiel: ROG MAXIMUS Z790 HERO BTF mit MO-RA](docs/BEISPIEL-Z790-MORA.md)
   inklusive fertiger Konfiguration [`config-maximus-z790-mora.json`](config-maximus-z790-mora.json)
 - [Tipps für Radiatoren und viele Lüfter](docs/TIPPS.md)
+- [Sicherheit](docs/SICHERHEIT.md): Adminrechte, Autostart, Failsafe, Not-Aus und Notbremse
+- [Änderungen](CHANGELOG.md)
 
 ## Bekannte Grenzen
 
@@ -125,12 +136,13 @@ dotnet test tests\LuefterPilot.Tests
 ## Aufbau
 
 ```
-src/LuefterPilot.Core     Kurven, Regelschleife, Konfiguration, Messwertverlauf,
+src/LuefterPilot.Core     Kurven, Regelschleife (eigener Thread), Notbremse, Konfiguration, Messwertverlauf,
                           Sensorwahl der Übersicht, LHM-Anbindung (net8.0)
 src/LuefterPilot          WPF-Oberfläche, Tray, Autostart, App-Symbol (net8.0-windows)
-tests/LuefterPilot.Tests  xUnit-Tests für Kurven, Regelung und Übersicht
+tests/LuefterPilot.Tests  xUnit-Tests für Kurven, Regelung, Notbremse, Konfiguration und Übersicht
 docs/                     Dokumentation
 install.cmd, uninstall.cmd  Installation/Deinstallation (scripts/ enthält Hilfsfunktionen)
+build.cmd, release.cmd    Bauen mit Tests, Release-ZIP
 ```
 
 ## Lizenz
