@@ -1,10 +1,9 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security;
 using System.Security.Principal;
-using System.Text;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace LuefterPilot;
@@ -14,7 +13,7 @@ namespace LuefterPilot;
 /// höchsten Rechten und nur für den angemeldeten Benutzer. Ein Registry-Run-Eintrag würde
 /// bei jedem Anmelden eine UAC-Abfrage auslösen, die Aufgabe nicht.
 ///
-/// Die Aufgabe wird aus einer XML-Definition angelegt, weil <c>schtasks /Create /SC ONLOGON</c>
+/// Die Aufgabe wird aus einer XML-Definition angelegt, weil die einfachen Standardwege (z. B. <c>schtasks /Create /SC ONLOGON</c>)
 /// Windows-Standards setzt, die für ein Dauerprogramm falsch sind: Abbruch nach 72 Stunden,
 /// kein Start im Akkubetrieb und Prozesspriorität „niedriger als normal“.
 /// </summary>
@@ -30,7 +29,7 @@ internal static class AutoStart
 
     public static bool IsEnabled()
     {
-        try { return Run($"/Query /TN {TaskName}", out _) == 0; }
+        try { return ReadTask() is not null; }
         catch { return false; }
     }
 
@@ -44,18 +43,22 @@ internal static class AutoStart
     }
 
     /// <summary>Legt die Aufgabe für <paramref name="exe"/> an (ersetzt eine vorhandene) und räumt Altlasten weg.</summary>
+    /// <remarks>
+    /// Die Definition geht direkt als Text an die Aufgabenplanung. Früher lief das über eine
+    /// XML-Datei in %TEMP% und schtasks; in der Lücke zwischen Schreiben und Einlesen hätte ein
+    /// anderes Programm die Datei austauschen und so eine Admin-Aufgabe anlegen können.
+    /// </remarks>
     public static void Register(string exe)
     {
-        var file = Path.Combine(Path.GetTempPath(), $"LuefterPilot-Aufgabe-{Environment.ProcessId}.xml");
+        var folder = RootFolder();
         try
         {
-            File.WriteAllText(file, TaskXml(exe), Encoding.Unicode);
-            var code = Run($"/Create /F /TN {TaskName} /XML \"{file}\"", out var output);
-            if (code != 0) throw new InvalidOperationException($"schtasks meldet Fehler {code}: {output.Trim()}");
+            // 6 = TASK_CREATE_OR_UPDATE, 3 = TASK_LOGON_INTERACTIVE_TOKEN
+            folder.RegisterTask(TaskName, TaskXml(exe), 6, null, null, 3, null);
         }
-        finally
+        catch (COMException ex)
         {
-            try { File.Delete(file); } catch { }
+            throw new InvalidOperationException($"Aufgabenplanung meldet Fehler 0x{ex.HResult:X8}: {ex.Message}", ex);
         }
         RemoveLegacyEntries();
     }
@@ -65,8 +68,11 @@ internal static class AutoStart
     {
         if (IsEnabled())
         {
-            var code = Run($"/Delete /F /TN {TaskName}", out var output);
-            if (code != 0) throw new InvalidOperationException($"schtasks meldet Fehler {code}: {output.Trim()}");
+            try { RootFolder().DeleteTask(TaskName, 0); }
+            catch (COMException ex)
+            {
+                throw new InvalidOperationException($"Aufgabenplanung meldet Fehler 0x{ex.HResult:X8}: {ex.Message}", ex);
+            }
         }
         RemoveLegacyEntries();
     }
@@ -162,13 +168,9 @@ internal static class AutoStart
     /// <summary>Liest die vorhandene Aufgabe über die Aufgabenplanungs-COM-Schnittstelle (Unicode-sicher).</summary>
     private static TaskInfo? ReadTask()
     {
-        var type = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("Aufgabenplanung nicht verfügbar");
-        dynamic service = Activator.CreateInstance(type)!;
-        service.Connect();
-        dynamic folder = service.GetFolder("\\");
         dynamic task;
-        try { task = folder.GetTask(TaskName); }
-        catch (System.Runtime.InteropServices.COMException) { return null; }
+        try { task = RootFolder().GetTask(TaskName); }
+        catch (COMException) { return null; }
 
         dynamic def = task.Definition;
         string? path = null;
@@ -180,6 +182,15 @@ internal static class AutoStart
         }
         var description = (string?)def.RegistrationInfo.Description ?? "";
         return new TaskInfo(path, description.Contains(Marker));
+    }
+
+    /// <summary>Stammordner „\\“ der Aufgabenplanung (COM-Schnittstelle Schedule.Service).</summary>
+    private static dynamic RootFolder()
+    {
+        var type = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("Aufgabenplanung nicht verfügbar");
+        dynamic service = Activator.CreateInstance(type)!;
+        service.Connect();
+        return service.GetFolder("\\");
     }
 
     /// <summary>
@@ -217,26 +228,5 @@ internal static class AutoStart
             }
             catch { }
         }
-    }
-
-    private static int Run(string args, out string output)
-    {
-        using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args)
-        {
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        })!;
-        // Ausgabe lesen, bevor gewartet wird, sonst kann ein voller Puffer schtasks blockieren.
-        var stdout = p.StandardOutput.ReadToEndAsync();
-        var stderr = p.StandardError.ReadToEndAsync();
-        if (!p.WaitForExit(15000))
-        {
-            try { p.Kill(); } catch { }
-            throw new InvalidOperationException("schtasks antwortet nicht");
-        }
-        output = stderr.Result.Length > 0 ? stderr.Result : stdout.Result;
-        return p.ExitCode;
     }
 }

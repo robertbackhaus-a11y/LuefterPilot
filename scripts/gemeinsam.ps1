@@ -1,6 +1,8 @@
 ﻿# Gemeinsame Funktionen für install.ps1 und uninstall.ps1
 $script:Aufgabe = 'LuefterPilot'
 $script:Verknuepfung = Join-Path ([Environment]::GetFolderPath('Programs')) 'LüfterPilot.lnk'
+# Liste der installierten Dateien im Installationsordner (für uninstall.ps1)
+$script:Dateiliste = 'LuefterPilot.dateien.txt'
 
 function Fehler([string]$Text) {
     Write-Host $Text -ForegroundColor Red
@@ -68,6 +70,36 @@ function Remove-AutostartReste {
         Get-ChildItem $ordner -Filter '*.lnk' -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like 'LuefterPilot*' -or $_.Name -like 'LüfterPilot*' } |
             Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Liegt der Ordner unter Program Files, sind die geerbten Rechte schon richtig.
+function Test-InProgramFiles([string]$Ordner) {
+    foreach ($basis in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+        if ($basis -and $Ordner.StartsWith($basis.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+# Die Autostart-Aufgabe startet die EXE mit Administratorrechten ohne UAC-Abfrage. Darf ein
+# normales Programm den Ordner beschreiben (Standard bei Ordnern direkt unter C:\), könnte es
+# die EXE oder eine DLL austauschen und so Administratorrechte bekommen. Darum: Besitzer
+# Administratoren, Vollzugriff nur Administratoren und SYSTEM, Benutzer lesen und ausführen.
+function Protect-Ordner([string]$Ordner) {
+    $admins = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.SetOwner($admins)
+    foreach ($eintrag in @(('S-1-5-32-544', 'FullControl'), ('S-1-5-18', 'FullControl'), ('S-1-5-32-545', 'ReadAndExecute'))) {
+        $sid = New-Object Security.Principal.SecurityIdentifier $eintrag[0]
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $eintrag[1], 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+    }
+    Set-Acl -LiteralPath $Ordner -AclObject $acl
+    # Vorhandene Dateien: Besitzer Administratoren, nur noch geerbte Rechte
+    if (Get-ChildItem -LiteralPath $Ordner -Force | Select-Object -First 1) {
+        & icacls.exe (Join-Path $Ordner '*') /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+        & icacls.exe (Join-Path $Ordner '*') /reset /T /C /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls meldet Fehler $LASTEXITCODE" }
     }
 }
 

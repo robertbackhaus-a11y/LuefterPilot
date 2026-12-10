@@ -20,7 +20,11 @@ public static class ConfigStore
     public static AppConfig? Load(string path)
     {
         if (!File.Exists(path)) return null;
-        try { return JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path), Options); }
+        try
+        {
+            var config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path), Options);
+            return config is null ? null : Sanitize(config);
+        }
         catch (JsonException)
         {
             // Defekte Datei sichern statt überschreiben.
@@ -28,6 +32,67 @@ public static class ConfigStore
             return null;
         }
     }
+
+    /// <summary>Obergrenze für das Überbrücken fehlender Messwerte (Sekunden).</summary>
+    public const double MaxSensorHoldSeconds = 60;
+    /// <summary>Obergrenze für die Verzögerung einer Not-Aus-Regel (Sekunden).</summary>
+    public const double MaxAlarmDelaySeconds = 300;
+
+    /// <summary>
+    /// Bringt eine geladene Konfiguration in gültige Grenzen. Die Datei liegt in %AppData% und
+    /// kann von jedem Programm des Benutzers geändert werden, LüfterPilot läuft aber mit
+    /// Administratorrechten. Fehlende Listen (null) werden ergänzt, Zahlen begrenzt, damit
+    /// z. B. ein riesiges SensorHoldSeconds den Failsafe nicht aushebeln kann.
+    /// </summary>
+    public static AppConfig Sanitize(AppConfig c)
+    {
+        c.UpdateIntervalMs = Math.Clamp(c.UpdateIntervalMs, 250, 10000);
+        c.SensorHoldSeconds = Limit(c.SensorHoldSeconds, 0, MaxSensorHoldSeconds, 10);
+        c.HistoryMinutes = Math.Clamp(c.HistoryMinutes, 1, 1440);
+        c.OverviewSensors ??= new();
+
+        c.Curves = (c.Curves ?? new()).Where(x => x is not null).ToList();
+        foreach (var k in c.Curves)
+        {
+            if (string.IsNullOrWhiteSpace(k.Id)) k.Id = Guid.NewGuid().ToString("N");
+            k.Name ??= "";
+            k.ExtraSensorIds = (k.ExtraSensorIds ?? new()).Where(x => x is not null).ToList();
+            k.SourceCurveIds = (k.SourceCurveIds ?? new()).Where(x => x is not null).ToList();
+            k.Points = (k.Points ?? new())
+                .Where(p => p is not null && double.IsFinite(p.Temperature) && double.IsFinite(p.Percent))
+                .ToList();
+            foreach (var p in k.Points) p.Percent = Math.Clamp(p.Percent, 0, 100);
+            k.FixedPercent = Limit(k.FixedPercent, 0, 100, 100);
+            k.MinPercent = Limit(k.MinPercent, 0, 100, 30);
+            k.MaxPercent = Limit(k.MaxPercent, 0, 100, 100);
+            k.MinTemp = Limit(k.MinTemp, -50, 200, 30);
+            k.MaxTemp = Limit(k.MaxTemp, -50, 200, 80);
+            k.Hysteresis = Limit(k.Hysteresis, 0, 20, 2);
+        }
+
+        c.Fans = (c.Fans ?? new()).Where(x => x is not null && !string.IsNullOrEmpty(x.ControlId)).ToList();
+        foreach (var f in c.Fans)
+        {
+            f.Name ??= "";
+            f.ManualPercent = Limit(f.ManualPercent, 0, 100, 50);
+            f.MinPercent = Limit(f.MinPercent, 0, 100, 20);
+            f.MaxPercent = Limit(f.MaxPercent, 0, 100, 100);
+            f.StartPercent = Limit(f.StartPercent, 0, 100, 35);
+            f.StepUpPerSecond = Limit(f.StepUpPerSecond, 0, 100, 10);
+            f.StepDownPerSecond = Limit(f.StepDownPerSecond, 0, 100, 3);
+        }
+
+        c.Alarms = (c.Alarms ?? new()).Where(x => x is not null).ToList();
+        foreach (var a in c.Alarms)
+        {
+            a.DelaySeconds = Limit(a.DelaySeconds, 0, MaxAlarmDelaySeconds, 5);
+            if (!double.IsFinite(a.Threshold)) a.Threshold = 0;
+        }
+        return c;
+    }
+
+    private static double Limit(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
     public static void Save(AppConfig config, string path)
     {

@@ -1,3 +1,4 @@
+using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Curves;
 using LuefterPilot.Core.Hardware;
 using LuefterPilot.Core.Models;
@@ -145,7 +146,7 @@ public sealed class FanEngine
             _lastGood[sensorId] = (x, _now);
             return x;
         }
-        if (_lastGood.TryGetValue(sensorId, out var last) && _now - last.time <= Config.SensorHoldSeconds)
+        if (_lastGood.TryGetValue(sensorId, out var last) && _now - last.time <= Math.Min(Config.SensorHoldSeconds, ConfigStore.MaxSensorHoldSeconds))
             return last.value;
         return null;
     }
@@ -166,7 +167,7 @@ public sealed class FanEngine
             active.Add(rule);
             if (!_alarmSince.TryGetValue(rule, out var since))
                 _alarmSince[rule] = since = _now;
-            if (_now - since < rule.DelaySeconds || text is not null) continue;
+            if (_now - since < Math.Min(rule.DelaySeconds, ConfigStore.MaxAlarmDelaySeconds) || text is not null) continue;
 
             var name = _hw.Sensors.FirstOrDefault(s => s.Id == rule.SensorId)?.Name ?? rule.SensorId;
             text = v is null

@@ -11,7 +11,8 @@ install.cmd
 Skript fragt einmal nach Administratorrechten und
 
 1. beendet ein laufendes LüfterPilot sauber (die Lüfter gehen kurz an das BIOS zurück),
-2. kopiert die EXE in den Installationsordner,
+2. kopiert EXE und DLLs in den Installationsordner (außerhalb von Program Files werden
+   vorher die Ordnerrechte eingeschränkt, siehe unten),
 3. legt im Startmenü den Eintrag **LüfterPilot** an,
 4. richtet den Autostart ein und entfernt alte Autostart-Einträge,
 5. startet LüfterPilot im Infobereich.
@@ -24,6 +25,19 @@ install.cmd -Ziel C:\tools\LuefterPilot
 ```
 
 Weitere Schalter: `-OhneAutostart`, `-NichtStarten`.
+
+**Ordnerrechte:** Die Autostart-Aufgabe startet LüfterPilot mit Administratorrechten,
+ohne nachzufragen. Könnte ein normales Programm die EXE oder eine DLL im
+Installationsordner austauschen, bekäme es so Administratorrechte. Ordner direkt unter
+`C:\` (z. B. `C:\tools`) sind standardmäßig für alle angemeldeten Benutzer beschreibbar.
+Liegt der Installationsordner nicht unter Program Files, setzt `install.cmd` deshalb
+dessen Rechte: Besitzer und Vollzugriff Administratoren und SYSTEM, Benutzer nur Lesen
+und Ausführen. Prüfen mit `icacls C:\tools\LuefterPilot`.
+
+Die nativen WPF-DLLs liegen neben der EXE und nicht in ihr. Eingebettet würden sie bei
+jedem Start nach `%TEMP%\.net` entpackt und von dort geladen, also aus einem Ordner,
+den jedes Programm des Benutzers beschreiben kann. Ältere Versionen haben dort einen
+Ordner `LuefterPilot` hinterlassen, der gelöscht werden kann.
 
 Die Konfiguration liegt unabhängig davon in `%AppData%\LuefterPilot\config.json` und
 wird weder beim Installieren noch beim Aktualisieren angefasst.
